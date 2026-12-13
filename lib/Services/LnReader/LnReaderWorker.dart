@@ -171,6 +171,8 @@ const require = (package) => {
         return {storage: storage, localStorage: localStorage, sessionStorage: sessionStorage};
     case "@libs/aes":
         return {gcm: () => { throw new Error("@libs/aes is not supported"); }};
+    case "@libs/pluginError":
+        return undefined;
     case "@libs/utils":
         return {
           utf8ToBytes: (s) => Array.from(new TextEncoder().encode(s)),

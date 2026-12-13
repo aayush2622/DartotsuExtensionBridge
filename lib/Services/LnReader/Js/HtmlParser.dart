@@ -45,9 +45,21 @@ class Parser {
     ].includes(String(name).toLowerCase());
   }
 
+  pause() {
+    this._paused = true;
+  }
+
+  resume() {
+    this._paused = false;
+    this._dispatch([]);
+  }
+
   _dispatch(events) {
     const o = this.options;
-    for (const e of events) {
+    const queue = this._queue || (this._queue = []);
+    for (const e of events) queue.push(e);
+    while (queue.length && !this._paused) {
+      const e = queue.shift();
       switch (e[0]) {
         case "t":
           if (o.ontext) o.ontext(e[1]);
