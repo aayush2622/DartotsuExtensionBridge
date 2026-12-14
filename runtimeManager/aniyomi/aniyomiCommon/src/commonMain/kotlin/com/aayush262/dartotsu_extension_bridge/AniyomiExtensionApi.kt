@@ -69,6 +69,9 @@ class AniyomiExtensionApi : ExtensionApi, ExtensionBridgeApi {
 
     private fun encode(data: Any?): String = gson.toJson(data)
 
+    private fun pageJson(animes: List<SAnime>, hasNextPage: Boolean): String =
+        encode(mapOf("list" to animes.map { it.toMap() }, "hasNextPage" to hasNextPage))
+
     @Suppress("UNCHECKED_CAST")
     private fun decode(json: String): Map<String, Any?> = gson.fromJson(json, Map::class.java) as Map<String, Any?>
 
@@ -156,11 +159,7 @@ class AniyomiExtensionApi : ExtensionApi, ExtensionBridgeApi {
             media(sourceId, isAnime).getPopular(page)
         }
 
-        return encode(
-            mapOf(
-                "list" to res.animes.map { it.toMap() }, "hasNextPage" to res.hasNextPage
-            )
-        )
+        return pageJson(res.animes, res.hasNextPage)
     }
 
     override suspend fun getLatestUpdates(sourceId: String, isAnime: Boolean, page: Int): String {
@@ -168,11 +167,7 @@ class AniyomiExtensionApi : ExtensionApi, ExtensionBridgeApi {
             media(sourceId, isAnime).getLatestUpdates(page)
         }
 
-        return encode(
-            mapOf(
-                "list" to res.animes.map { it.toMap() }, "hasNextPage" to res.hasNextPage
-            )
-        )
+        return pageJson(res.animes, res.hasNextPage)
     }
 
     override suspend fun search(
@@ -182,11 +177,7 @@ class AniyomiExtensionApi : ExtensionApi, ExtensionBridgeApi {
             media(sourceId, isAnime).getSearchResults(query, page, filters)
         }
 
-        return encode(
-            mapOf(
-                "list" to res.animes.map { it.toMap() }, "hasNextPage" to res.hasNextPage
-            )
-        )
+        return pageJson(res.animes, res.hasNextPage)
     }
 
     override suspend fun getSupportedTrackers(sourceId: String, isAnime: Boolean): String =
@@ -201,11 +192,7 @@ class AniyomiExtensionApi : ExtensionApi, ExtensionBridgeApi {
             media(sourceId, isAnime).getByTrackerId(tracker, externalId, page)
         }
 
-        return encode(
-            mapOf(
-                "list" to res.animes.map { it.toMap() }, "hasNextPage" to res.hasNextPage
-            )
-        )
+        return pageJson(res.animes, res.hasNextPage)
     }
 
     override suspend fun getFilterList(sourceId: String, isAnime: Boolean): String =
