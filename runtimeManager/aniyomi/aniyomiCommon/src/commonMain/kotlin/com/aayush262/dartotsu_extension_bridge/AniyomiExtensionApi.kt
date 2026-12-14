@@ -189,6 +189,25 @@ class AniyomiExtensionApi : ExtensionApi, ExtensionBridgeApi {
         )
     }
 
+    override suspend fun getSupportedTrackers(sourceId: String, isAnime: Boolean): String =
+        withContext(Dispatchers.IO) {
+            encode(media(sourceId, isAnime).getSupportedTrackers())
+        }
+
+    override suspend fun searchByTracker(
+        sourceId: String, isAnime: Boolean, tracker: String, externalId: String, page: Int
+    ): String {
+        val res = withContext(Dispatchers.IO) {
+            media(sourceId, isAnime).getByTrackerId(tracker, externalId, page)
+        }
+
+        return encode(
+            mapOf(
+                "list" to res.animes.map { it.toMap() }, "hasNextPage" to res.hasNextPage
+            )
+        )
+    }
+
     override suspend fun getFilterList(sourceId: String, isAnime: Boolean): String =
         withContext(Dispatchers.IO) { media(sourceId, isAnime).getFilterListJson() }
 

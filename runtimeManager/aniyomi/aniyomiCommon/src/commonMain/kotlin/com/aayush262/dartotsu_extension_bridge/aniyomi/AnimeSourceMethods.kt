@@ -21,6 +21,7 @@ import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
 import eu.kanade.tachiyomi.animesource.sourcePreferences
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
+import io.github.exttracker.AnimeTrackerSearchSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -67,6 +68,13 @@ class AnimeSourceMethods(private val sourceId: String) : AniyomiSourceMethods {
         template.applyFilterJson(filters)
         return source.getSearchAnime(page = page, query = query, filters = template)
     }
+
+    override fun getSupportedTrackers(): List<String> =
+        (source as? AnimeTrackerSearchSource)?.supportedTrackers?.toList() ?: emptyList()
+
+    override suspend fun getByTrackerId(tracker: String, externalId: String, page: Int): AnimesPage =
+        (source as? AnimeTrackerSearchSource)?.getAnimeByTrackerId(tracker, externalId, page)
+            ?: AnimesPage(emptyList(), false)
 
     override fun getFilterListJson(): String = source.getFilterList().toFilterJson()
 

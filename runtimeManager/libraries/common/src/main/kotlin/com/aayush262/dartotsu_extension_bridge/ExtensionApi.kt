@@ -22,6 +22,14 @@ interface ExtensionApi {
         sourceId: String, isAnime: Boolean, query: String, page: Int, filters: String = "[]"
     ): String = ""
 
+    suspend fun getSupportedTrackers(
+        sourceId: String, isAnime: Boolean
+    ): String = "[]"
+
+    suspend fun searchByTracker(
+        sourceId: String, isAnime: Boolean, tracker: String, externalId: String, page: Int = 1
+    ): String = """{"list":[],"hasNextPage":false}"""
+
     suspend fun getFilterList(
         sourceId: String, isAnime: Boolean
     ): String = "[]"

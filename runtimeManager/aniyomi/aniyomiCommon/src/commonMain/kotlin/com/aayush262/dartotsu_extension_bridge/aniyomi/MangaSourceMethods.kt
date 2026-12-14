@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.sourcePreferences
+import io.github.exttracker.TrackerSearchSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -79,6 +80,14 @@ class MangaSourceMethods(private val sourceID: String) : AniyomiSourceMethods {
                 filters = template
             )
         )
+    }
+
+    override fun getSupportedTrackers(): List<String> =
+        (source as? TrackerSearchSource)?.supportedTrackers?.toList() ?: emptyList()
+
+    override suspend fun getByTrackerId(tracker: String, externalId: String, page: Int): AnimesPage {
+        val trackerSource = source as? TrackerSearchSource ?: return AnimesPage(emptyList(), false)
+        return mangaPageToAnimePage(trackerSource.getMangaByTrackerId(tracker, externalId, page))
     }
 
     override fun imageRequestOf(page: Page) = (source as? HttpSource)?.requestForImage(page)

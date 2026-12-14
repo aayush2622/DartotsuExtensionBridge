@@ -113,6 +113,19 @@ object Server {
             params["filters"]?.asString ?: "[]",
         )
 
+        "getSupportedTrackers" -> api.getSupportedTrackers(
+            params["sourceId"].asString,
+            params["isAnime"].asBoolean,
+        )
+
+        "searchByTracker" -> api.searchByTracker(
+            params["sourceId"].asString,
+            params["isAnime"].asBoolean,
+            params["tracker"].asString,
+            params["externalId"].asString,
+            params["page"]?.asInt ?: 1,
+        )
+
         "getFilterList" -> api.getFilterList(
             params["sourceId"].asString,
             params["isAnime"].asBoolean,

@@ -13,6 +13,9 @@ class ChildFirstURLClassLoader(
     private val systemClassLoader: ClassLoader? = getSystemClassLoader()
 
     override fun loadClass(name: String?, resolve: Boolean): Class<*> {
+        if (name != null && name.startsWith("io.github.exttracker.")) {
+            return super.loadClass(name, resolve)
+        }
 
         val c = findLoadedClass(name)
 

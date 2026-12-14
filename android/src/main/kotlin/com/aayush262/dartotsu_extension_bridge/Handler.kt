@@ -98,6 +98,26 @@ class Handler(
                     )
                 }
 
+                "getSupportedTrackers" -> launch(call, result) {
+                    val args = call.arguments as Map<*, *>
+
+                    api.getSupportedTrackers(
+                        args["sourceId"] as String, args["isAnime"] as Boolean
+                    )
+                }
+
+                "searchByTracker" -> launch(call, result) {
+                    val args = call.arguments as Map<*, *>
+
+                    api.searchByTracker(
+                        args["sourceId"] as String,
+                        args["isAnime"] as Boolean,
+                        args["tracker"] as String,
+                        args["externalId"] as String,
+                        args["page"] as? Int ?: 1,
+                    )
+                }
+
                 "getFilterList" -> launch(call, result) {
                     val args = call.arguments as Map<*, *>
 
