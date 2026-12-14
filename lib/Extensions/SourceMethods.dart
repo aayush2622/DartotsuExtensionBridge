@@ -22,6 +22,16 @@ abstract class SourceMethods {
   /// what [getFilterList] returned, with the state fields the UI edited.
   Future<Pages> search(String query, int page, List<dynamic> filters);
 
+  /// Canonical external tracker IDs supported by this source, in preference order.
+  Future<List<String>> getSupportedTrackers() async => const [];
+
+  /// Looks up entries matching [externalId] on [tracker] (1-indexed [page]).
+  Future<Pages> searchByTracker(
+    String tracker,
+    String externalId, {
+    int page = 1,
+  }) async => Pages(list: [], hasNextPage: false);
+
   Future<DMedia> getDetail(DMedia media);
 
   Future<List<PageUrl>> getPageList(DEpisode episode);

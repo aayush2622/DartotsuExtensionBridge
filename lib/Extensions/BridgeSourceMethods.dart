@@ -102,6 +102,32 @@ abstract class BridgeSourceMethods<T extends Source> extends SourceMethods {
   }
 
   @override
+  Future<List<String>> getSupportedTrackers() async {
+    final result = await bridge.call<List<dynamic>?>('getSupportedTrackers', {
+      'sourceId': source.id,
+      'isAnime': isAnime,
+    });
+    return (result ?? const []).map((e) => e.toString()).toList();
+  }
+
+  @override
+  Future<Pages> searchByTracker(
+    String tracker,
+    String externalId, {
+    int page = 1,
+  }) async {
+    final result = await bridge.call<Map<String, dynamic>>('searchByTracker', {
+      'sourceId': source.id,
+      'isAnime': isAnime,
+      'tracker': tracker,
+      'externalId': externalId,
+      'page': page,
+    });
+
+    return compute(Pages.fromJson, result);
+  }
+
+  @override
   Future<List<Video>> getVideoList(DEpisode episode) async {
     final result = await bridge.call<List<dynamic>>('getVideoList', {
       'sourceId': source.id,

@@ -37,6 +37,11 @@ interface AniyomiSourceMethods {
      */
     suspend fun getSearchResults(query: String, page: Int, filters: String = "[]"): AnimesPage
 
+    fun getSupportedTrackers(): List<String> = emptyList()
+
+    suspend fun getByTrackerId(tracker: String, externalId: String, page: Int): AnimesPage =
+        AnimesPage(emptyList(), false)
+
     /** The source's native filter list, as JSON ([toFilterJson]'s shape). */
     fun getFilterListJson(): String = "[]"
 
