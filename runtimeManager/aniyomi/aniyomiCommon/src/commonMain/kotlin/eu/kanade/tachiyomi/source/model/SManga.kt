@@ -43,11 +43,11 @@ interface SManga : Serializable {
     var language: String?
 
     /**
-     * Age or content rating for the manga. Defaults to [ContentRating.SAFE].
+     * Age-based content rating of the manga. `null` if unknown.
      *
      * @since tachiyomix 1.7
      */
-    var contentRating: ContentRating
+    var contentRating: ContentRating?
 
     /**
      * Source-provided rating as a percentile (0..100), or `null` when unavailable.
@@ -136,9 +136,10 @@ interface SManga : Serializable {
      * @since tachiyomix 1.7
      */
     enum class ContentRating {
-        SAFE,
-        SUGGESTIVE,
-        ADULT,
+        Everyone,
+        Teen,
+        Mature,
+        Adults,
     }
 
     /**
