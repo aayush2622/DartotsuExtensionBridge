@@ -4,6 +4,8 @@ package eu.kanade.tachiyomi.source.model
 
 import kotlinx.serialization.json.JsonObject
 import java.io.Serializable
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 interface SChapter : Serializable {
 
@@ -50,13 +52,6 @@ interface SChapter : Serializable {
     var language: String?
 
     /**
-     * Whether the chapter is currently locked — payment, waiting, or authentication required.
-     *
-     * @since tachiyomix 1.7
-     */
-    var locked: Boolean
-
-    /**
      * Free-form, source-defined note shown alongside the chapter.
      *
      * @since tachiyomix 1.7
@@ -77,20 +72,43 @@ interface SChapter : Serializable {
     var memo: JsonObject
 
     /**
+     * Thumbnail image of the chapter, or `null` if the source has none for it.
+     *
+     * @since tachiyomix 1.7
+     */
+    var thumbnail: Thumbnail?
+
+    /**
+     * Access state of the chapter: open, unlocked by the user, locked, or scheduled to unlock on
+     * its own. A locked chapter may need payment, waiting, authentication, or another action
+     * before it can be read. Defaults to [ContentAccess.Open].
+     *
+     * @see note
+     * @since tachiyomix 1.7
+     */
+    var contentAccess: ContentAccess
+
+    /**
+     * Counts for the chapter. Defaults to [Stats] with all counts unknown.
+     *
+     * @since tachiyomix 1.7
+     */
+    var stats: Stats
+
+    /**
+     * Whether the chapter has background music. Defaults to `false`.
+     *
+     * @since tachiyomix 1.7
+     */
+    var hasMusic: Boolean
+
+    /**
      * Numeric view over [number], `-1f` when there is no parseable number.
      *
      * Retained for extensions built against tachiyomix 1.6 and earlier.
      */
     @Deprecated("Use number", ReplaceWith("number"))
     var chapter_number: Float
-        get() = number?.toFloatOrNull() ?: -1f
-        set(value) {
-            number = when {
-                value < 0f -> null
-                value == value.toLong().toFloat() -> value.toLong().toString()
-                else -> value.toString()
-            }
-        }
 
     /**
      * Single-string view over [scanlators].
@@ -99,14 +117,6 @@ interface SChapter : Serializable {
      */
     @Deprecated("Use scanlators", ReplaceWith("scanlators"))
     var scanlator: String?
-        get() = scanlators.takeIf { it.isNotEmpty() }?.joinToString(", ")
-        set(value) {
-            scanlators = value
-                ?.split(",")
-                ?.map { it.trim() }
-                ?.filterNot { it.isBlank() }
-                ?: emptyList()
-        }
 
     fun copyFrom(other: SChapter) {
         name = other.name
@@ -116,9 +126,51 @@ interface SChapter : Serializable {
         scanlators = other.scanlators
         date_upload = other.date_upload
         language = other.language
-        locked = other.locked
+        contentAccess = other.contentAccess
         note = other.note
+        stats = other.stats
+        hasMusic = other.hasMusic
         memo = other.memo
+        thumbnail = other.thumbnail
+    }
+
+    /**
+     * Thumbnail image of a chapter.
+     *
+     * @property url Absolute URL of the image.
+     * @property aspectRatio Width divided by height of the image. The app clamps it between `0.5` and `2.0`.
+     * @since tachiyomix 1.7
+     */
+    class Thumbnail(
+        val url: String,
+        val aspectRatio: Double = 1.0,
+    )
+
+    /**
+     * Counts for a chapter on the source. A count is `null` if the source does not provide it.
+     *
+     * @property views Number of times the chapter was viewed or read.
+     * @property likes Number of likes the chapter received.
+     * @since tachiyomix 1.7
+     */
+    data class Stats(
+        val views: Long? = null,
+        val likes: Long? = null,
+    )
+
+    sealed interface ContentAccess {
+        /** Readable without unlocking. */
+        data object Open : ContentAccess
+
+        /** Unlocked by the user. */
+        data object Unlocked : ContentAccess
+
+        /** Needs unlocking before it can be read. */
+        data object Locked : ContentAccess
+
+        /** Locked, and unlocks on its own at [unlockAt]. */
+        @OptIn(ExperimentalTime::class)
+        data class Scheduled(val unlockAt: Instant) : ContentAccess
     }
 
     companion object {

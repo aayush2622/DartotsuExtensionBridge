@@ -25,19 +25,25 @@ interface Source {
      */
     val name: String
 
+    @Deprecated("Use the language API instead", ReplaceWith("language"))
     val lang: String
         get() = ""
 
     /**
      * Primary language of the source as an IETF BCP 47 tag (`"en"`, `"zh-Hant"`, `"mul"`, `"und"`).
      *
-     * Defaults to [lang] so extensions built against tachiyomix 1.6 and earlier, which only declare
-     * `lang`, keep reporting a sensible value.
+     * For backward compatibility, sources built before it existed fall back to [lang], with the
+     * legacy values `"all"` and `"other"`/`""` normalized to `"mul"` and `"und"` respectively.
      *
      * @since tachiyomix 1.7
      */
+    @Suppress("DEPRECATION")
     val language: String
-        get() = lang
+        get() = when (lang) {
+            "all" -> "mul"
+            "", "other" -> "und"
+            else -> lang
+        }
 
     /**
      * Whether this source provides novel (text-based) content instead of manga (image-based).
@@ -98,6 +104,8 @@ interface Source {
      * If a value is not requested, the existing provided value can be returned as-is.
      * The host app may apply any returned updates regardless of the flags,
      * so care should be taken to only return accurate and intentional changes.
+     *
+     * [SMangaUpdate.related] should be set whenever the source supports related manga.
      *
      * @since tachiyomix 1.6
      * @param manga The manga to fetch updates for.

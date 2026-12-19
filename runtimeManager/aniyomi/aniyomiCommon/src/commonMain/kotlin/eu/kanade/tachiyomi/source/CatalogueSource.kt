@@ -12,11 +12,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
 import rx.Observable
 
+@Deprecated("Use Source interface directly", ReplaceWith("Source"))
 interface CatalogueSource : Source {
 
     /**
      * An ISO 639-1 compliant language code (two letters in lower case).
      */
+    @Deprecated("Use the language API instead", ReplaceWith("language"))
     override val lang: String
 
     @Suppress("DEPRECATION")

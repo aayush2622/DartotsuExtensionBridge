@@ -89,9 +89,10 @@ class NovelSourceMethods(private val sourceID: String) : AniyomiSourceMethods {
             fetchChapters = true
         )
 
-        data.chapters.forEach { chapterCache["$sourceID|${it.url}"] = it }
+        val chapters = data.chapters()
+        chapters.forEach { chapterCache["$sourceID|${it.url}"] = it }
 
-        return data.manga.toSAnime() to data.chapters.map { it.toSEpisode() }
+        return data.manga().toSAnime() to chapters.map { it.toSEpisode() }
     }
 
     // Some sources key their own internal staleness checks off the exact
