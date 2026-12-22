@@ -284,6 +284,22 @@ class Handler(
         }
     }
 
+    // Android 8 and 9 precompile the plugin against its own kotlin and kotlinx copies, but the
+    // app's run (tested on 9). An `oat` file prevents that; elsewhere a leftover one is removed.
+    private fun blockPluginOat(apk: File) {
+        val oat = File(apk.parentFile, "oat")
+        try {
+            if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O..Build.VERSION_CODES.P) {
+                if (oat.isDirectory) oat.deleteRecursively()
+                if (!oat.exists()) oat.createNewFile()
+            } else if (oat.isFile) {
+                oat.delete()
+            }
+        } catch (e: Throwable) {
+            Logger.log("Could not block plugin oat: ${e.message}", LogLevel.INFO)
+        }
+    }
+
     private fun createPluginLoader(apk: File): ClassLoader {
         val libDir = extractNativeLibraries(apk)
         val optimizedDir = File(context.codeCacheDir, "plugin_opt")
@@ -377,6 +393,7 @@ class Handler(
             Logger.log("Internal plugin ready: ${dst.absolutePath}", LogLevel.INFO)
             Logger.log("Creating plugin class loader...", LogLevel.INFO)
 
+            blockPluginOat(dst)
             val classLoader = createPluginLoader(dst)
             initializeOkHttpPlatform(classLoader, context, dst)
 
