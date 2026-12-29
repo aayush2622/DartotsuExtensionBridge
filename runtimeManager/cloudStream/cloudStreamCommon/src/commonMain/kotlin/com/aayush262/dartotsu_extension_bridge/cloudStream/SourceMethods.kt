@@ -131,16 +131,19 @@ class CloudStreamSourceMethods(val provider: MainAPI) {
                     .map { (ep, key) -> ep to mapOf<String, Any?>("episodeGroup" to key) }
             )
             is MovieLoadResponse -> listOf(
-                mapOf(
-                    "name" to res.name,
-                    "url" to res.dataUrl,
-                    "episodeNumber" to 1.0,
-                    "thumbnail" to res.posterUrl,
-                    "description" to null,
-                    "dateUpload" to null,
-                    "scanlator" to null,
-                    "filler" to false,
-                ).withExtraData(res.toRawMap()!!, setOf("name", "dataUrl", "posterUrl"))
+                res.withExtraData(
+                    mapOf(
+                        "name" to res.name,
+                        "url" to res.dataUrl,
+                        "episodeNumber" to 1.0,
+                        "thumbnail" to res.posterUrl,
+                        "description" to null,
+                        "dateUpload" to null,
+                        "scanlator" to null,
+                        "filler" to false,
+                    ),
+                    setOf("name", "dataUrl", "posterUrl", "url"),
+                )
             )
             else -> emptyList()
         }

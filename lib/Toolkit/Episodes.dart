@@ -1,6 +1,33 @@
 import '../Models/DEpisode.dart';
 
+final _namedEpisode = RegExp(
+  r'(?:\bs\d+\s*e|\bepisode\s*|\bep\.?\s*|\be)(\d+(?:\.\d+)?)\b',
+  caseSensitive: false,
+);
+
+/// Takes the numbers from the names when a source gives every episode the same
+/// one. A negative number means the source has none, so those are counted from
+/// the oldest when the names don't say either.
+void _unstackNumbers(List<DEpisode> input) {
+  if (input.isEmpty) return;
+  final first = input.first.episodeNumber;
+  if (input.any((e) => e.episodeNumber != first)) return;
+  final unknown = (double.tryParse(first) ?? 0) < 0;
+  if (!unknown && input.length < 3) return;
+  final named = [
+    for (final e in input) _namedEpisode.firstMatch(e.name ?? '')?.group(1),
+  ];
+  final usable =
+      !named.contains(null) &&
+      {for (final n in named) double.parse(n!)}.length == input.length;
+  if (!usable && !unknown) return;
+  for (final (i, e) in input.indexed) {
+    e.episodeNumber = usable ? named[i]! : '${input.length - i}';
+  }
+}
+
 List<DEpisode> normalizeEpisodes(List<DEpisode> input) {
+  _unstackNumbers(input);
   var first = true;
   var normalize = false;
   var shift = 0;
@@ -52,14 +79,30 @@ double? parseChapterNumber(String title, String name) {
   return double.tryParse('${match.group(1)}${match.group(2) ?? ''}');
 }
 
+final _extraChapter = RegExp(
+  r'\b(ex|extra|illustration|bonus|omake|notice|announcement|afterword|hiatus)\b',
+  caseSensitive: false,
+);
+
 List<DEpisode> prepareChapters(List<DEpisode> input, String title) {
   final out = <DEpisode>[];
+  double? previous;
   for (final (index, ch) in input.reversed.indexed) {
     final known = double.tryParse(ch.episodeNumber);
-    final value =
+    final found =
         (known != null && known > 0 ? known : null) ??
-        parseChapterNumber(title, ch.name ?? '') ??
-        (index + 1).toDouble();
+        parseChapterNumber(title, ch.name ?? '');
+    // Extras sit just after the chapter before them, so they are not counted.
+    final extra =
+        found == null &&
+        previous != null &&
+        _extraChapter.hasMatch(ch.name ?? '');
+    final value =
+        found ??
+        (extra
+            ? double.parse((previous + 0.1).toStringAsFixed(2))
+            : (index + 1).toDouble());
+    previous = value;
     ch.episodeNumber = value == value.truncateToDouble()
         ? value.toInt().toString()
         : value.toString();
@@ -104,7 +147,29 @@ Map<String, List<DEpisode>>? _seasonGroups(
 
 String? seasonOf(DEpisode e) => e.scanlator?.trim();
 
+final _seasonEpisode = RegExp(
+  r'\bs(?:eason)?\s*(\d+)\s*[:\-.,]?\s*e(?:p(?:isode)?)?\.?\s*\d+',
+  caseSensitive: false,
+);
+
+/// Some sources number every season from one and only say which in the name.
+void _seasonsFromNames(List<DEpisode> input) {
+  if (input.length < 2) return;
+  final group = input.first.scanlator;
+  if (input.any((e) => e.scanlator != group)) return;
+  if ({for (final e in input) e.episodeNumber}.length == input.length) return;
+  final found = [
+    for (final e in input) _seasonEpisode.firstMatch(e.name ?? '')?.group(1),
+  ];
+  if (found.contains(null)) return;
+  if ({for (final s in found) int.parse(s!)}.length < 2) return;
+  for (final (i, e) in input.indexed) {
+    e.scanlator = 'Season ${int.parse(found[i]!)}';
+  }
+}
+
 List<DEpisode> normalizeAll(List<DEpisode> input) {
+  _seasonsFromNames(input);
   final groups = _seasonGroups(
     input,
     (e, i) => double.tryParse(e.episodeNumber) ?? (i + 1).toDouble(),

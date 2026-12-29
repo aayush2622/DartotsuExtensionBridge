@@ -63,7 +63,20 @@ class LnReaderSourceMethods extends SourceMethods {
       code: code,
     );
     _worker = worker;
+    // Some plugins take their address from the user's settings, so the index's
+    // entry is a placeholder.
+    final site = await worker.site();
+    if (site != null && site.startsWith('http')) source.baseUrl = site;
     return worker;
+  }
+
+  /// Plugins read their settings once, when they are loaded.
+  void _restart() {
+    final worker = _worker;
+    _worker = null;
+    _starting = null;
+    _details.clear();
+    if (worker != null) unawaited(worker.dispose());
   }
 
   Future<Pages> _pages(String op, Map<String, Object?> args) async {
@@ -212,6 +225,7 @@ class LnReaderSourceMethods extends SourceMethods {
     try {
       final worker = await _ensureWorker();
       await worker.setPreference(key, value);
+      _restart();
       return true;
     } catch (e) {
       Logger.log('LNReader setPreference failed: $e');

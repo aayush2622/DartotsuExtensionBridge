@@ -9,10 +9,12 @@ import com.aayush262.dartotsu_extension_bridge.kotatsu.KotatsuBridge
 import com.aayush262.dartotsu_extension_bridge.shosetsu.ShosetsuBridge
 import com.aayush262.dartotsu_extension_bridge.tsundoku.TsundokuBridge
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodChannel
 
 /** DartotsuExtensionBridgePlugin */
-class DartotsuExtensionBridgePlugin : FlutterPlugin {
+class DartotsuExtensionBridgePlugin : FlutterPlugin, ActivityAware {
 
     private lateinit var aniyomiBridge: AniyomiBridge
     private lateinit var cloudStreamBridge: CloudStreamBridge
@@ -22,6 +24,7 @@ class DartotsuExtensionBridgePlugin : FlutterPlugin {
     private lateinit var shosetsuBridge: ShosetsuBridge
     private lateinit var loggerChannel: MethodChannel
     private lateinit var networkChannel: MethodChannel
+    private lateinit var apkInstaller: ApkInstaller
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         loggerChannel = MethodChannel(
             binding.binaryMessenger, "flutterKotlinBridge.logger"
@@ -31,6 +34,7 @@ class DartotsuExtensionBridgePlugin : FlutterPlugin {
         )
 
         Logger.init(loggerChannel)
+        apkInstaller = ApkInstaller(binding.binaryMessenger)
         try {
             MediaKitAndroidHelper.setApplicationContextJava(binding.applicationContext)
         } catch (_: Throwable) {
@@ -61,7 +65,18 @@ class DartotsuExtensionBridgePlugin : FlutterPlugin {
 
     }
 
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) =
+        apkInstaller.attach(binding)
+
+    override fun onDetachedFromActivity() = apkInstaller.detachActivity()
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) =
+        apkInstaller.attach(binding)
+
+    override fun onDetachedFromActivityForConfigChanges() = apkInstaller.detachActivity()
+
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        apkInstaller.detach()
         aniyomiBridge.detach()
         cloudStreamBridge.detach()
         tsundokuBridge.detach()

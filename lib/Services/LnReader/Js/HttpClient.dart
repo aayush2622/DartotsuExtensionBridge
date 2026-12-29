@@ -180,7 +180,7 @@ Future<String> _toHttpResponse(Client client, String method, List args) async {
         "application/json",
       )) ??
       false) {
-    request.body = body is String ? body : json.encode(body);
+    if (body != null) request.body = body is String ? body : json.encode(body);
     request.headers.addAll(headers);
     http.StreamedResponse response = await client.send(request);
     final res = Response(

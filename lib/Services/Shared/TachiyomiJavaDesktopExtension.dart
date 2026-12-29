@@ -68,16 +68,21 @@ mixin TachiyomiJavaDesktopExtension on Extension {
         .map(p.basename)
         .toSet();
 
-    // `<package>-v<version>.apk` -> `<package>`.
-    String stem(String name) =>
-        p.basename(name).replaceFirst(RegExp(r'-v[\d.]+\.apk$'), '');
-    final keepStems = keep.map(stem).toSet();
+    // `<package>-v<version>.apk` -> `<package>` and `<version>`.
+    final versioned = RegExp(r'-v([\d.]+)\.apk$');
+    String stem(String name) => p.basename(name).replaceFirst(versioned, '');
+    String version(String name) =>
+        versioned.firstMatch(p.basename(name))?.group(1) ?? '';
+    final kept = {for (final name in keep) stem(name): version(name)};
 
     for (final path in scanned) {
       if (keep.contains(p.basename(path))) continue;
       // An apk that failed to load is not a duplicate of a loaded one; it
       // stays so it can be tried again instead of the extension vanishing.
-      if (!keepStems.contains(stem(path))) continue;
+      final loaded = kept[stem(path)];
+      if (loaded == null || compareVersions(version(path), loaded) >= 0) {
+        continue;
+      }
 
       try {
         final file = File(path);
@@ -143,6 +148,10 @@ mixin TachiyomiJavaDesktopExtension on Extension {
         state(type).installProgress[progressId] = 0.0;
       }
 
+      final backup = oldApkPath == file.path && await file.exists()
+          ? await file.copy('${file.path}.bak')
+          : null;
+
       try {
         await downloadPackageFile(
           MClient.download(),
@@ -158,6 +167,9 @@ mixin TachiyomiJavaDesktopExtension on Extension {
             }
           },
         );
+      } catch (_) {
+        await backup?.rename(file.path);
+        rethrow;
       } finally {
         if (progressId != null) {
           state(type).installProgress.remove(progressId);
@@ -169,14 +181,24 @@ mixin TachiyomiJavaDesktopExtension on Extension {
       final avail = state(type).available;
       avail.value = avail.value.where((e) => e.id != s.id).toList();
       await fetchInstalledExtensions(type);
-      if (!state(type).installed.value.any((e) => e.id == s.id)) {
+      final loadedNew = state(type).installed.value.any(
+        (e) =>
+            e.id == s.id &&
+            e is PackagedSource &&
+            p.basename(e.apkPath ?? '') == p.basename(file.path),
+      );
+      if (!loadedNew) {
         // Keep the version that worked: drop the new file, bring the old back.
-        if (oldApkPath != null && oldApkPath != file.path) {
+        if (oldApkPath != null) {
           s.apkPath = oldApkPath;
           try {
-            if (await file.exists()) await file.delete();
+            if (backup != null) {
+              await backup.rename(file.path);
+            } else if (oldApkPath != file.path && await file.exists()) {
+              await file.delete();
+            }
           } catch (e) {
-            Logger.log('Could not remove ${file.path}: $e');
+            Logger.log('Could not restore ${s.name}: $e');
           }
           await fetchInstalledExtensions(type);
         }
@@ -184,6 +206,8 @@ mixin TachiyomiJavaDesktopExtension on Extension {
           'The Java engine could not load ${s.name ?? 'the extension'}',
         );
       }
+
+      if (backup != null && await backup.exists()) await backup.delete();
 
       if (oldApkPath != null && oldApkPath != file.path) {
         try {

@@ -117,6 +117,11 @@ class LnReaderWorker {
 
   Future<Object?> settings() => _call('settings', const {});
 
+  Future<String?> site() async {
+    final value = await _call('site', const {});
+    return value is String ? value : null;
+  }
+
   Future<void> setPreference(String key, Object? value) =>
       _call('setPref', {'key': key, 'value': value});
 
@@ -240,6 +245,33 @@ class _Host {
     return jsonDecode(promised.stringResult);
   }
 
+  /// The plugin declares its defaults; what the user saved is in its storage.
+  dynamic settingsWithSaved() {
+    final declared = callSync('pluginSettings');
+    if (declared is! Map) return declared;
+    return {
+      for (final entry in declared.entries)
+        entry.key: switch ((entry.value, stored('${entry.key}'))) {
+          (Map setting, final Object saved) => {...setting, 'value': saved},
+          _ => entry.value,
+        },
+    };
+  }
+
+  Object? stored(String key) {
+    final rt = runtime;
+    if (rt == null) return null;
+    try {
+      return jsonDecode(
+        rt
+            .evaluate('JSON.stringify(storage.get(${jsonEncode(key)}) ?? null)')
+            .stringResult,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   dynamic callSync(String expr) {
     final rt = runtime;
     if (rt == null) return null;
@@ -300,7 +332,9 @@ class _Host {
         final decoded = jsonDecode(res.stringResult);
         return decoded is String ? decoded : decoded?.toString();
       case 'settings':
-        return callSync('pluginSettings');
+        return settingsWithSaved();
+      case 'site':
+        return callSync('site');
       case 'setPref':
         runtime!.evaluate(
           'storage.set(${jsonEncode(args['key'])}, ${jsonEncode(args['value'])})',

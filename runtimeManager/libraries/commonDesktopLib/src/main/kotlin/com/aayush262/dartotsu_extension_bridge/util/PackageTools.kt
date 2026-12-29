@@ -124,9 +124,25 @@ object PackageTools {
                 "Converted ${File(dexFile).name}: dex2jar ${dexMs}ms, bytecode fixups ${(System.nanoTime() - editStarted) / 1_000_000}ms",
                 LogLevel.INFO,
             )
-            Files.move(tmp, finalPath, StandardCopyOption.REPLACE_EXISTING)
+            replaceJar(tmp, finalPath, File(jarFile).absolutePath)
         } finally {
             Files.deleteIfExists(tmp)
+        }
+    }
+
+    /** Retries the swap: Windows keeps refusing while the old jar is still being let go. */
+    private fun replaceJar(tmp: Path, target: Path, loaderKey: String) {
+        var attempt = 0
+        while (true) {
+            invalidateClassLoader(loaderKey)
+            try {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+                return
+            } catch (e: java.io.IOException) {
+                if (++attempt >= 5) throw e
+                System.gc()
+                Thread.sleep(200L * attempt)
+            }
         }
     }
 

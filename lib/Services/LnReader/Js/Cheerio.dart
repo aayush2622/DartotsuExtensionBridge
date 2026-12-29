@@ -384,6 +384,10 @@ class Element {
   outerHtml() { return this._call("outerHtml"); }
   val() { return this._call("val"); }
   attr(name, value) {
+    if (name !== null && typeof name === "object") {
+      Object.keys(name).forEach(key => this.setAttr(key, name[key]));
+      return this;
+    }
     if (value !== undefined) return this.setAttr(name, value);
     const found = JSON.parse(this._call("attr", [name]));
     return found === null ? undefined : found;
@@ -400,8 +404,8 @@ class Element {
   removeAttr(name) { this._call("removeAttr", [name]); return this; }
   setVal(value) { this._call("setVal", [value]); return this; }
 
-  append(html) { this._call("append", [html]); return this; }
-  prepend(html) { this._call("prepend", [html]); return this; }
+  append(html) { this._call("append", [markup(html)]); return this; }
+  prepend(html) { this._call("prepend", [markup(html)]); return this; }
   empty() { this._call("empty"); return this; }
   remove() { this._call("remove"); return this; }
 
@@ -471,9 +475,9 @@ class Element {
     return new ElementCollection(keys.map(k => new Element(k)), new ElementCollection([this]));
   }
 
-  replaceWith(html) { this._call("replaceWith", [html]); return this; }
-  before(html) { this._call("before", [html]); return this; }
-  after(html) { this._call("after", [html]); return this; }
+  replaceWith(html) { this._call("replaceWith", [markup(html)]); return this; }
+  before(html) { this._call("before", [markup(html)]); return this; }
+  after(html) { this._call("after", [markup(html)]); return this; }
 
   index() { return JSON.parse(this._call("index")); }
 
@@ -543,7 +547,7 @@ class ElementCollection {
   }
 
   attr(name, value) {
-    if (value !== undefined) {
+    if (value !== undefined || (name !== null && typeof name === "object")) {
       this.elements.forEach(el => el.attr(name, value));
       return this;
     }
@@ -766,6 +770,15 @@ class ElementCollection {
   }
 }
 
+// cheerio also takes elements wherever it takes HTML.
+function markup(value) {
+  if (value instanceof Element) return value.outerHtml();
+  if (value instanceof ElementCollection) {
+    return value.elements.map(el => el.outerHtml()).join("");
+  }
+  return value;
+}
+
 function load(html) {
   const rootKey = JSON.parse(sendMessage("load", JSON.stringify([html])));
   const root = new Element(rootKey);
@@ -776,6 +789,10 @@ function load(html) {
     } else if (input instanceof Element) {
       return input;
     } else if (typeof input === "string") {
+      if (/^\\s*</.test(input)) {
+        const holder = new Element(JSON.parse(sendMessage("load", JSON.stringify([input]))));
+        return holder.children();
+      }
       const found = root.find(input);
       if (found.length === 0 && /^\\s*(html|body)\\s*\$/i.test(input)) {
         return new ElementCollection([root]);
@@ -795,6 +812,9 @@ function load(html) {
       : \$(selector);
     if (sel instanceof Element) return sel.outerHtml();
     return sel.elements.map(el => el.outerHtml()).join("");
+  };
+  \$.xml = function(selector) {
+    return selector === undefined ? root.html() : \$.html(selector);
   };
   \$.text = function() {
     return root.text();

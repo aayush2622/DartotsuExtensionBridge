@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
-import 'package:install_plugin/install_plugin.dart';
 import 'package:installed_apps/installed_apps.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -46,6 +45,21 @@ class _InstallerReturn with WidgetsBindingObserver {
   }
 }
 
+const _installer = MethodChannel('flutterKotlinBridge.installer');
+
+/// What Android's `PackageManager` failure codes mean to someone installing.
+String installFailureReason(int? code) => switch (code) {
+  -2 || -100 || -101 || -102 => 'the downloaded file is not a valid app',
+  -103 || -104 || -105 || -106 => 'the file is not signed correctly',
+  -4 => 'there is not enough free storage',
+  -7 => 'it is signed with a different key than the installed one',
+  -12 => 'it needs a newer Android version',
+  -21 || -22 => 'Play Protect or another verifier blocked it',
+  -25 => 'a newer version is already installed',
+  -113 => 'it does not support this device',
+  _ => 'Android refused it (code ${code ?? 'unknown'})',
+};
+
 mixin AndroidApkInstallMixin on Extension {
   http.Client get repoClient;
 
@@ -54,6 +68,26 @@ mixin AndroidApkInstallMixin on Extension {
   String get installPrivateKey;
 
   String get androidExtensionsDirName;
+
+  Future<void> _installApk(String path, String package, Source source) async {
+    final reply = await _installer.invokeMapMethod<String, Object?>('install', {
+      'path': path,
+      'packageName': package,
+    });
+    final status = reply?['status'];
+    if (status == 'ok') return;
+    final code = reply?['code'] as int?;
+    Logger.log(
+      'Install of $package: $status, code $code, ${reply?['message'] ?? ''}',
+    );
+    if (status == 'failed' && code == -7) throw ExtensionUpdateConflict(source);
+    throw Exception(switch (status) {
+      'cancelled' => 'Installation was cancelled, or Android blocked it',
+      'permission' => 'Allow Dartotsu to install apps, then try again',
+      'unavailable' => 'Android cannot open the installer right now',
+      _ => 'Installation failed: ${installFailureReason(code)}',
+    });
+  }
 
   Future<Directory?> _extensionsDir(ItemType type) =>
       DartotsuExtensionBridge.context.getDirectory(
@@ -189,17 +223,7 @@ mixin AndroidApkInstallMixin on Extension {
         final before = await _versionOf(packageName);
         final installer = _InstallerReturn()..attach();
         try {
-          final result = await InstallPlugin.installApk(
-            apkFile.path,
-            appId: packageName,
-          );
-
-          if (result['isSuccess'] != true) {
-            throw Exception(
-              'Installation failed: '
-              '${result['errorMessage'] ?? 'Unknown error'}',
-            );
-          }
+          await _installApk(apkFile.path, packageName, source);
 
           if (before != null && await installer.returned()) {
             final after = await _versionAfter(packageName, before);
