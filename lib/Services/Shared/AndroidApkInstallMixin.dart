@@ -122,21 +122,23 @@ mixin AndroidApkInstallMixin on Extension {
     return stream;
   }
 
-  Future<int?> _versionOf(String packageName) async {
+  // Not the version code: extensions often publish a new version under the same
+  // one.
+  Future<int?> _installedAt(String packageName) async {
     try {
-      return (await InstalledApps.getAppInfo(packageName))?.versionCode;
+      return (await InstalledApps.getAppInfo(packageName))?.installedTimestamp;
     } catch (_) {
       return null;
     }
   }
 
-  Future<int?> _versionAfter(String packageName, int before) async {
-    var version = await _versionOf(packageName);
-    for (var i = 0; i < 16 && version == before; i++) {
+  Future<int?> _installedAfter(String packageName, int before) async {
+    var stamp = await _installedAt(packageName);
+    for (var i = 0; i < 16 && stamp == before; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      version = await _versionOf(packageName);
+      stamp = await _installedAt(packageName);
     }
-    return version;
+    return stamp;
   }
 
   Future<void> _writeWithProgress(
@@ -220,17 +222,15 @@ mixin AndroidApkInstallMixin on Extension {
 
         await _writeWithProgress(response, apkFile, progressId, type, report);
 
-        final before = await _versionOf(packageName);
+        final before = await _installedAt(packageName);
         final installer = _InstallerReturn()..attach();
         try {
           await _installApk(apkFile.path, packageName, source);
 
           if (before != null && await installer.returned()) {
-            final after = await _versionAfter(packageName, before);
+            final after = await _installedAfter(packageName, before);
             if (after == before) {
-              Logger.log(
-                'Update of $packageName was not applied, version $before',
-              );
+              Logger.log('Update of $packageName was not applied');
               throw ExtensionUpdateConflict(source);
             }
           }

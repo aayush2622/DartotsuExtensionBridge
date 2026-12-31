@@ -178,6 +178,20 @@ mixin TachiyomiJavaDesktopExtension on Extension {
 
       s.apkPath = file.path;
 
+      // The engine keeps the first of two copies with the same version code, so
+      // an old copy under another name is moved aside while it looks.
+      File? aside;
+      if (oldApkPath != null && oldApkPath != file.path) {
+        final oldFile = File(oldApkPath);
+        try {
+          if (await oldFile.exists()) {
+            aside = await oldFile.rename('$oldApkPath.bak');
+          }
+        } catch (e) {
+          Logger.log('Could not move aside $oldApkPath: $e');
+        }
+      }
+
       final avail = state(type).available;
       avail.value = avail.value.where((e) => e.id != s.id).toList();
       await fetchInstalledExtensions(type);
@@ -192,11 +206,16 @@ mixin TachiyomiJavaDesktopExtension on Extension {
         if (oldApkPath != null) {
           s.apkPath = oldApkPath;
           try {
+            var restored = backup;
             if (backup != null) {
               await backup.rename(file.path);
+              restored = file;
             } else if (oldApkPath != file.path && await file.exists()) {
               await file.delete();
             }
+            if (aside != null) restored = await aside.rename(oldApkPath);
+            // Newer than the jar just built from the failed file, so it is rebuilt.
+            await restored?.setLastModified(DateTime.now());
           } catch (e) {
             Logger.log('Could not restore ${s.name}: $e');
           }
@@ -209,13 +228,10 @@ mixin TachiyomiJavaDesktopExtension on Extension {
 
       if (backup != null && await backup.exists()) await backup.delete();
 
-      if (oldApkPath != null && oldApkPath != file.path) {
+      if (aside != null) {
         try {
-          final oldFile = File(oldApkPath);
-          if (await oldFile.exists()) {
-            await oldFile.delete();
-            Logger.log('Deleted old extension: ${oldFile.path}');
-          }
+          await aside.delete();
+          Logger.log('Deleted old extension: $oldApkPath');
         } catch (e) {
           Logger.log('Could not delete the old extension $oldApkPath: $e');
         }
